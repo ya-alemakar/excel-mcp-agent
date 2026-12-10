@@ -3,14 +3,18 @@ import { readFile } from 'node:fs/promises';
 import { Client } from 'eve/client';
 import { close, traces, workbook } from './lib/mcp.mjs';
 import { listRequests, addRequest, proposeUpdate, getPending, confirmUpdate } from './lib/requests.mjs';
+import { readDeals, initDeals, createRun, decideRun, runs, startScheduler } from './lib/deals.mjs';
+import {reportState,attachScreenshot,clearReport} from './lib/deal-report.mjs';
+startScheduler();
 
 const client = new Client({ baseUrl: 'http://127.0.0.1:2000' });
 const sessions = new Map();
 const active = new Set();
-const files = { '/': ['public/index.html', 'text/html'], '/app.js': ['public/app.js', 'text/javascript'], '/style.css': ['public/style.css', 'text/css'] };
-async function body(req) {
+const files = { '/': ['public/index.html', 'text/html'], '/deals': ['public/deals.html', 'text/html'], '/deals.js': ['public/deals.js', 'text/javascript'], '/app.js': ['public/app.js', 'text/javascript'], '/style.css': ['public/style.css', 'text/css'] };
+Object.assign(files,{'/deal-report.js':['public/deal-report.js','text/javascript'],'/vendor/html2canvas.js':['node_modules/html2canvas/dist/html2canvas.min.js','text/javascript'],'/vendor/jspdf.js':['node_modules/jspdf/dist/jspdf.umd.min.js','text/javascript']});
+async function body(req,max=16000) {
   let data = '';
-  for await (const chunk of req) { data += chunk; if (data.length > 16000) throw new Error('Слишком длинный запрос'); }
+  for await (const chunk of req) { data += chunk; if (data.length > max) throw new Error('Слишком длинный запрос'); }
   return JSON.parse(data);
 }
 const server = http.createServer(async (req, res) => {
@@ -21,6 +25,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/api/status') return json(200, { configured: Boolean(process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY), model: process.env.OPENAI_API_KEY ? process.env.OPENAI_MODEL || 'gpt-6.1-sol' : process.env.AGENT_MODEL || 'openai/gpt-6.1-sol', workbook });
     if (req.method === 'GET' && req.url === '/api/requests') return json(200, await listRequests({}, 'table-refresh'));
     if (req.method === 'GET' && req.url === '/api/traces') return json(200, traces.slice(-200));
+    if (req.method === 'GET' && req.url === '/api/deal-report') return json(200,reportState());
+    if (req.method === 'POST' && req.url === '/api/deal-report/screenshot') {const d=await body(req,3100000);await attachScreenshot(d.id,d.image);return json(200,{saved:true});}
+    if (req.method === 'POST' && req.url === '/api/deal-report/new') {if([...runs.values()].some(r=>['выполняется','ожидает'].includes(r.status)))throw new Error('Сначала завершите анализ или отмените расписание сбросом учебных данных');await clearReport();return json(200,{cleared:true});}
+    if (req.method === 'GET' && req.url === '/api/deals') return json(200, await readDeals());
+    if (req.method === 'GET' && req.url === '/api/deal-runs') return json(200, [...runs.values()].map(({snapshot,...r})=>r));
+    if (req.method === 'POST' && req.url === '/api/deals/reset') {
+      if ([...runs.values()].some(r=>r.status==='выполняется')) throw new Error('Дождитесь завершения анализа');
+      for (const r of runs.values()) if (r.status==='ожидает подтверждения' || r.status==='ожидает') {r.status='завершён';r.report='Отменён при сбросе учебных данных';}
+      return json(200,await initDeals(true));
+    }
+    if (req.method === 'POST' && req.url === '/api/deal-runs') return json(200, createRun(await body(req)));
+    if (req.method === 'POST' && req.url === '/api/deal-decision') {const d=await body(req);return json(200,await decideRun(d.id,d.planHash,d.approve));}
     if (req.method === 'POST' && req.url === '/internal/excel') {
       if (!process.env.INTERNAL_TOKEN || req.headers.authorization !== `Bearer ${process.env.INTERNAL_TOKEN}`) return json(403, { error: 'Нет доступа' });
       const { action, input, sessionId } = await body(req);
