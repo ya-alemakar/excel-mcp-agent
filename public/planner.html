@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>План дня · AI-планировщик</title><link rel="stylesheet" href="/planner.css"></head>
+<body><header><a href="/">← Заявки</a><span>ЛОКАЛЬНЫЙ AI-ПЛАНИРОВЩИК</span><button id="reset" class="quiet">Сбросить учебные данные</button></header>
+<main><div class="hero"><div><p class="eyebrow">МЕНЬШЕ СУЕТЫ, БОЛЬШЕ ФОКУСА</p><h1>Ваш день — по плану.</h1><p id="day"></p></div><div class="badge" id="model">Проверяем подключение…</div></div>
+<p id="error" role="alert" hidden></p>
+<div class="planner-layout">
+<aside class="test-guide" aria-label="Памятка для ручной проверки">
+<details open>
+<summary>План проверки</summary>
+<ol>
+  <li><label><input type="checkbox"><span>Если начинаете заново, нажмите <b>«Сбросить учебные данные»</b> и подтвердите сброс. Должны появиться 4 задачи и 3 фиксированных события. История запусков будет удалена.</span></label></li>
+  <li><label><input type="checkbox"><span>Нажмите <b>«Составить план»</b>. Проверьте интервалы в предложении и убедитесь, что в календаре пока только фиксированные события.</span></label></li>
+  <li><label><input type="checkbox"><span>Нажмите <b>«Отклонить»</b>. Проверьте, что в календаре по-прежнему 3 события.</span></label></li>
+  <li><label><input type="checkbox"><span>Составьте план заново и нажмите <b>«Подтвердить»</b>. В календаре появятся 4 задачи, в журнале — <b>«Сохранено и проверено»</b>.</span></label></li>
+  <li><label><input type="checkbox"><span>Откройте <b>«Повторная проверка по расписанию»</b>, нажмите <b>«Через минуту»</b> и сразу добавьте <b>«Срочная задача · 60 мин · до 13:00»</b>.</span></label></li>
+  <li><label><input type="checkbox"><span>Оставьте сервер включённым. Агент сам запустится и предложит обновлённый план. Сверьте изменения «было → предлагается» с календарём до подтверждения.</span></label></li>
+  <li><label><input type="checkbox"><span>Подтвердите обновление. Проверьте 5 задач и 3 фиксированных события без пересечений и дублей. В журнале инструментов найдите успешный <code>verify_saved_plan</code>.</span></label></li>
+</ol>
+</details>
+</aside>
+<div class="columns"><section><div class="section-title"><h2>Задачи</h2><span id="count"></span></div><div id="tasks"></div>
+<details><summary>＋ Добавить задачу</summary><form id="add"><label>Название<input name="title" required maxlength="200" placeholder="Что нужно сделать?"></label><div class="fields"><label>Минуты<input name="duration" type="number" value="60" min="1" max="540" required></label><label>Срок до<input name="deadline" type="time" value="18:00" required></label><label>Приоритет<select name="priority"><option value="3">Высокий</option><option value="2" selected>Средний</option><option value="1">Низкий</option></select></label></div><button>Добавить</button></form></details><button id="urgent" class="quiet wide">＋ Срочная задача · 60 мин · до 13:00</button>
+</section><section><div class="section-title"><h2>Календарь</h2><span>09:00 — 18:00</span></div><p class="muted">● Фиксированные события &nbsp; <b class="green">●</b> Задачи агента</p><div id="calendar"></div><p class="note">Предложения появляются справа. Здесь — только сохранённый план.</p></section>
+<section class="agent"><p class="eyebrow">ВАШ AI-АГЕНТ</p><h2>Соберём день вместе</h2><form id="run"><label>Поручение<textarea id="message" rows="5" required>Разбери задачи на выбранную дату и проверь календарь. Предложи план дня с учётом длительности, приоритетов и сроков. Фиксированные события не переноси. Если всё не помещается, объясни проблему и предложи решение. До моего подтверждения календарь не изменяй.</textarea></label><div class="fields"><label>Лимит обращений<input id="limit" type="number" min="1" max="10" value="10" required></label><button id="start">Составить план ↗</button></div></form>
+<details><summary>Повторная проверка по расписанию</summary><p class="muted">Однократный запуск. Оставьте приложение включённым. Время — московское.</p><form id="schedule"><label>Дата и время (Europe/Moscow)<input id="scheduledAt" type="datetime-local" required></label><button>Назначить проверку</button><button type="button" class="quiet" id="minute">Через минуту</button></form></details><div id="runs" aria-live="polite"></div></section></div></div></main><footer>Ваши данные хранятся локально · Изменения календаря требуют подтверждения</footer><script type="module" src="/planner.js"></script></body></html>

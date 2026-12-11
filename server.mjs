@@ -5,6 +5,9 @@ import { close, traces, workbook } from './lib/mcp.mjs';
 import { listRequests, addRequest, proposeUpdate, getPending, confirmUpdate } from './lib/requests.mjs';
 import { readDeals, initDeals, createRun, decideRun, runs, startScheduler } from './lib/deals.mjs';
 import {reportState,attachScreenshot,clearReport} from './lib/deal-report.mjs';
+import {createPlanner} from './lib/planner.mjs';
+const planner = await createPlanner();
+planner.startScheduler();
 startScheduler();
 
 const client = new Client({ baseUrl: 'http://127.0.0.1:2000' });
@@ -12,6 +15,7 @@ const sessions = new Map();
 const active = new Set();
 const files = { '/': ['public/index.html', 'text/html'], '/deals': ['public/deals.html', 'text/html'], '/deals.js': ['public/deals.js', 'text/javascript'], '/app.js': ['public/app.js', 'text/javascript'], '/style.css': ['public/style.css', 'text/css'] };
 Object.assign(files,{'/deal-report.js':['public/deal-report.js','text/javascript'],'/vendor/html2canvas.js':['node_modules/html2canvas/dist/html2canvas.min.js','text/javascript'],'/vendor/jspdf.js':['node_modules/jspdf/dist/jspdf.umd.min.js','text/javascript']});
+Object.assign(files,{'/planner':['public/planner.html','text/html'],'/planner.js':['public/planner.js','text/javascript'],'/planner.css':['public/planner.css','text/css']});
 async function body(req,max=16000) {
   let data = '';
   for await (const chunk of req) { data += chunk; if (data.length > max) throw new Error('Слишком длинный запрос'); }
@@ -22,6 +26,11 @@ const server = http.createServer(async (req, res) => {
   try {
     if (!['127.0.0.1:3000', 'localhost:3000'].includes(req.headers.host)) return json(403, { error: 'Недопустимый Host' });
     if (req.method === 'POST' && req.headers.origin && !['http://127.0.0.1:3000', 'http://localhost:3000'].includes(req.headers.origin)) return json(403, { error: 'Недопустимый источник' });
+    if (req.method === 'GET' && req.url === '/api/planner') return json(200, await planner.read());
+    if (req.method === 'POST' && req.url === '/api/planner/tasks') return json(200, await planner.addTask(await body(req)));
+    if (req.method === 'POST' && req.url === '/api/planner/runs') return json(200, await planner.createRun(await body(req)));
+    if (req.method === 'POST' && req.url === '/api/planner/decision') return json(200, await planner.decide(await body(req)));
+    if (req.method === 'POST' && req.url === '/api/planner/reset') return json(200, await planner.reset());
     if (req.method === 'GET' && req.url === '/api/status') return json(200, { configured: Boolean(process.env.OPENAI_API_KEY || process.env.AI_GATEWAY_API_KEY), model: process.env.OPENAI_API_KEY ? process.env.OPENAI_MODEL || 'gpt-6.1-sol' : process.env.AGENT_MODEL || 'openai/gpt-6.1-sol', workbook });
     if (req.method === 'GET' && req.url === '/api/requests') return json(200, await listRequests({}, 'table-refresh'));
     if (req.method === 'GET' && req.url === '/api/traces') return json(200, traces.slice(-200));
